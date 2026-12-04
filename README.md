@@ -102,8 +102,8 @@ Las tecnologías usadas para realizar esta parte del proyecto de Knowya han sido
 
 ## 7. Manual de instalación
 
-[Descargar manual de instalación](knowya/documentation/Manual%20de%20instalaci%C3%B3n%20-%20Knowya.pdf)
+[Descargar manual de instalación](knowya/documentation/Manual%20de%20instalaci%C3%B3n%20-%20Knowya.pdf?raw=1)
 
 ## 8. Manual de usuario
 
-[Descargar manual de usuario](knowya/documentation/Manual%20de%20usuario%20-%20Knowya.pdf)
+[Descargar manual de usuario](knowya/documentation/Manual%20de%20usuario%20-%20Knowya.pdf?raw=1)
