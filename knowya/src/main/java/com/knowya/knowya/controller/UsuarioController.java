@@ -8,10 +8,14 @@ import com.knowya.knowya.dto.UsuarioActualizacionDTO;
 import com.knowya.knowya.service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -45,7 +49,6 @@ public class UsuarioController {
         }
     }
 
-
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @Valid @RequestBody UsuarioLoginDTO datosLogin) {
@@ -66,7 +69,6 @@ public class UsuarioController {
 
     @GetMapping
     public ResponseEntity<List<UsuarioResponseDTO>> obtenerTodos() {
-
         List<UsuarioResponseDTO> usuarios =
                 usuarioService.obtenerTodosDTO();
 
@@ -99,6 +101,35 @@ public class UsuarioController {
         }
     }
 
+    @PostMapping(value = "/actual/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> subirAvatar(
+            Authentication authentication,
+            @RequestParam("imagen") MultipartFile imagen) {
+
+        try {
+            return usuarioService.actualizarAvatar(authentication.getName(), imagen)
+                    .map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IOException e) {
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("mensaje", "Error al guardar la imagen en el servidor"));
+        }
+    }
+
+    @DeleteMapping("/actual/avatar")
+    public ResponseEntity<?> eliminarAvatar(Authentication authentication) {
+        return usuarioService.eliminarAvatar(authentication.getName())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/actual")
     public ResponseEntity<Void> eliminar(Authentication authentication) {
         boolean eliminado = usuarioService.eliminar(authentication.getName());
@@ -110,4 +141,11 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<?> manejarTamanoExcedido(
+            MaxUploadSizeExceededException ex) {
+        return ResponseEntity
+                .status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("mensaje", "La imagen supera el tamaño máximo permitido de 25 MB"));
+    }
 }

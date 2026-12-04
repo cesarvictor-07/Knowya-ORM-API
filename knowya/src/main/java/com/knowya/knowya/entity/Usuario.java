@@ -27,6 +27,9 @@ public class Usuario {
     @Column(name = "descripcion", length = 255)
     private String descripcion;
 
+    @Column(name = "avatar", length = 255)
+    private String avatar;
+
     @OneToMany(mappedBy = "usuarioOrigen", cascade = CascadeType.REMOVE)
     private List<Interaccion> interaccionesEnviadas = new ArrayList<>();
 
@@ -86,5 +89,13 @@ public class Usuario {
 
     public void setDescripcion(String descripcion) {
         this.descripcion = descripcion;
+    }
+
+    public String getAvatar() {
+        return avatar;
+    }
+
+    public void setAvatar(String avatar) {
+        this.avatar = avatar;
     }
 }

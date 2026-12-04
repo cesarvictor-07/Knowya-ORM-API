@@ -48,6 +48,10 @@ public class SecurityConfig {
                                 "/api/usuarios/registro",
                                 "/api/usuarios/login"
                         ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/uploads/**"
+                        ).permitAll()
 
                         .anyRequest().authenticated()
                 )

@@ -8,21 +8,38 @@ import com.knowya.knowya.dto.UsuarioActualizacionDTO;
 import com.knowya.knowya.security.JwtService;
 import com.knowya.knowya.entity.Usuario;
 import com.knowya.knowya.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class UsuarioService {
 
+    private static final Set<String> TIPOS_IMAGEN_PERMITIDOS = Set.of(
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif"
+    );
+
     private final UsuarioRepository usuarioRepository;
-
     private final PasswordEncoder passwordEncoder;
-
     private final JwtService jwtService;
+
+    @Value("${app.upload.dir:uploads/avatars}")
+    private String uploadDir;
 
     public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.usuarioRepository = usuarioRepository;
@@ -48,7 +65,6 @@ public class UsuarioService {
 
     @Transactional
     public boolean eliminar(String emailAutenticado) {
-
         Optional<Usuario> resultado =
                 usuarioRepository.findByEmail(emailAutenticado);
 
@@ -56,7 +72,9 @@ public class UsuarioService {
             return false;
         }
 
-        usuarioRepository.delete(resultado.get());
+        Usuario usuario = resultado.get();
+        borrarArchivoAnterior(usuario.getAvatar());
+        usuarioRepository.delete(usuario);
 
         return true;
     }
@@ -74,7 +92,6 @@ public class UsuarioService {
     }
 
     public UsuarioResponseDTO registrar(UsuarioRegistroDTO datosUsuario) {
-
         String email = datosUsuario.getEmail().trim();
         String userName = datosUsuario.getUserName().trim();
 
@@ -89,10 +106,8 @@ public class UsuarioService {
         }
 
         Usuario usuario = new Usuario();
-
         usuario.setUserName(userName);
         usuario.setEmail(email);
-
         usuario.setPassword(
                 passwordEncoder.encode(datosUsuario.getPassword()));
 
@@ -101,9 +116,7 @@ public class UsuarioService {
         return convertirAResponseDTO(usuarioGuardado);
     }
 
-
     public AuthResponseDTO login(UsuarioLoginDTO datosLogin) {
-
         Usuario usuario = usuarioRepository
                 .findByEmail(datosLogin.getEmail().trim())
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -120,13 +133,10 @@ public class UsuarioService {
         }
 
         String token = jwtService.generarToken(usuario.getEmail());
-
-        UsuarioResponseDTO usuarioDTO =
-                convertirAResponseDTO(usuario);
+        UsuarioResponseDTO usuarioDTO = convertirAResponseDTO(usuario);
 
         return new AuthResponseDTO(token, usuarioDTO);
     }
-
 
     public List<UsuarioResponseDTO> obtenerTodosDTO() {
         return usuarioRepository.findAll()
@@ -176,14 +186,93 @@ public class UsuarioService {
         return Optional.of(convertirAResponseDTO(usuarioActualizado));
     }
 
+    @Transactional
+    public Optional<UsuarioResponseDTO> actualizarAvatar(
+            String emailAutenticado,
+            MultipartFile archivo) throws IOException {
+
+        if (archivo == null || archivo.isEmpty()) {
+            throw new IllegalArgumentException("Debes seleccionar una imagen válida");
+        }
+
+        String contentType = archivo.getContentType();
+        if (contentType == null || !TIPOS_IMAGEN_PERMITIDOS.contains(contentType.toLowerCase())) {
+            throw new IllegalArgumentException("Formato no soportado. Usa JPG, PNG, WEBP o GIF");
+        }
+
+        Optional<Usuario> resultado = usuarioRepository.findByEmail(emailAutenticado);
+        if (resultado.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Usuario usuario = resultado.get();
+
+        Path directorioDestino = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Files.createDirectories(directorioDestino);
+
+        String extension = obtenerExtension(archivo.getOriginalFilename(), contentType);
+        String nombreArchivo = UUID.randomUUID() + extension;
+        Path rutaArchivo = directorioDestino.resolve(nombreArchivo);
+
+        Files.copy(archivo.getInputStream(), rutaArchivo, StandardCopyOption.REPLACE_EXISTING);
+
+        borrarArchivoAnterior(usuario.getAvatar());
+
+        usuario.setAvatar("/uploads/avatars/" + nombreArchivo);
+        Usuario usuarioActualizado = usuarioRepository.save(usuario);
+
+        return Optional.of(convertirAResponseDTO(usuarioActualizado));
+    }
+
+    @Transactional
+    public Optional<UsuarioResponseDTO> eliminarAvatar(String emailAutenticado) {
+        Optional<Usuario> resultado = usuarioRepository.findByEmail(emailAutenticado);
+        if (resultado.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Usuario usuario = resultado.get();
+        borrarArchivoAnterior(usuario.getAvatar());
+        usuario.setAvatar(null);
+        Usuario usuarioActualizado = usuarioRepository.save(usuario);
+
+        return Optional.of(convertirAResponseDTO(usuarioActualizado));
+    }
+
+    private void borrarArchivoAnterior(String fotoUrl) {
+        if (fotoUrl == null || !fotoUrl.startsWith("/uploads/avatars/")) {
+            return;
+        }
+        try {
+            String nombreAnterior = fotoUrl.substring("/uploads/avatars/".length());
+            Path rutaAnterior = Paths.get(uploadDir).toAbsolutePath().normalize().resolve(nombreAnterior);
+            Files.deleteIfExists(rutaAnterior);
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String obtenerExtension(String nombreOriginal, String contentType) {
+        if (nombreOriginal != null && nombreOriginal.contains(".")) {
+            String ext = nombreOriginal.substring(nombreOriginal.lastIndexOf(".")).toLowerCase();
+            if (List.of(".jpg", ".jpeg", ".png", ".webp", ".gif").contains(ext)) {
+                return ext;
+            }
+        }
+        return switch (contentType.toLowerCase()) {
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            case "image/gif" -> ".gif";
+            default -> ".jpg";
+        };
+    }
 
     private UsuarioResponseDTO convertirAResponseDTO(Usuario usuario) {
         return new UsuarioResponseDTO(
                 usuario.getIdUser(),
                 usuario.getUserName(),
                 usuario.getEmail(),
-                usuario.getDescripcion()
+                usuario.getDescripcion(),
+                usuario.getAvatar()
         );
     }
-
 }
