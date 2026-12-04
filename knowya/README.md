@@ -1,2 +1,0 @@
-# Knowya(Backend)
-
