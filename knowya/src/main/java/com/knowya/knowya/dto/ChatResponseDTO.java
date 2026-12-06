@@ -5,12 +5,14 @@ public class ChatResponseDTO {
     private Integer idOtroUsuario;
     private String userName;
     private Boolean activo;
+    private String avatar;
 
-    public ChatResponseDTO(Integer idChat, Integer idOtroUsuario, String userName, Boolean activo) {
+    public ChatResponseDTO(Integer idChat, Integer idOtroUsuario, String userName, Boolean activo, String avatar) {
         this.idChat = idChat;
         this.idOtroUsuario = idOtroUsuario;
         this.userName = userName;
         this.activo = activo;
+        this.avatar = avatar;
     }
 
     public Integer getIdChat() {
@@ -27,5 +29,9 @@ public class ChatResponseDTO {
 
     public Boolean getActivo() {
         return activo;
+    }
+
+    public String getAvatar() {
+        return avatar;
     }
 }

@@ -123,7 +123,8 @@ public class ChatService {
                 chat.getIdChat(),
                 otroUsuario.getIdUser(),
                 otroUsuario.getUserName(),
-                chat.getActivo()
+                chat.getActivo(),
+                otroUsuario.getAvatar()
         );
     }
 }
