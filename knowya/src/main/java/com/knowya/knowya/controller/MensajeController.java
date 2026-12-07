@@ -1,6 +1,5 @@
 package com.knowya.knowya.controller;
 
-
 import com.knowya.knowya.dto.MensajeRequestDTO;
 import com.knowya.knowya.dto.MensajeResponseDTO;
 import com.knowya.knowya.entity.Usuario;
@@ -21,7 +20,10 @@ public class MensajeController {
     private final MensajeService mensajeService;
     private final UsuarioRepository usuarioRepository;
 
-    public MensajeController(MensajeService mensajeService, UsuarioRepository usuarioRepository) {
+    public MensajeController(
+            MensajeService mensajeService,
+            UsuarioRepository usuarioRepository
+    ) {
         this.mensajeService = mensajeService;
         this.usuarioRepository = usuarioRepository;
     }
@@ -69,6 +71,34 @@ public class MensajeController {
         }
     }
 
+    @GetMapping("/{idMensaje}")
+    public ResponseEntity<?> obtenerMensajePorId(
+            @PathVariable Integer idChat,
+            @PathVariable Integer idMensaje,
+            Authentication authentication
+    ) {
+        try {
+            Usuario usuario = obtenerUsuarioAutenticado(authentication);
+
+            MensajeResponseDTO mensaje =
+                    mensajeService.obtenerMensajeDTO(
+                            idChat,
+                            idMensaje,
+                            usuario.getIdUser()
+                    );
+
+            return ResponseEntity.ok(mensaje);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
     @PostMapping
     public ResponseEntity<?> enviarMensaje(
             @PathVariable Integer idChat,
@@ -102,6 +132,71 @@ public class MensajeController {
 
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{idMensaje}")
+    public ResponseEntity<?> actualizarMensaje(
+            @PathVariable Integer idChat,
+            @PathVariable Integer idMensaje,
+            @RequestBody MensajeRequestDTO solicitud,
+            Authentication authentication
+    ) {
+        try {
+            Usuario usuario = obtenerUsuarioAutenticado(authentication);
+
+            if (solicitud == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of(
+                                "mensaje",
+                                "La solicitud del mensaje es obligatoria."
+                        ));
+            }
+
+            MensajeResponseDTO mensajeActualizado =
+                    mensajeService.actualizarMensaje(
+                            idChat,
+                            idMensaje,
+                            usuario.getIdUser(),
+                            solicitud.getContenido()
+                    );
+
+            return ResponseEntity.ok(mensajeActualizado);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{idMensaje}")
+    public ResponseEntity<?> eliminarMensaje(
+            @PathVariable Integer idChat,
+            @PathVariable Integer idMensaje,
+            Authentication authentication
+    ) {
+        try {
+            Usuario usuario = obtenerUsuarioAutenticado(authentication);
+
+            mensajeService.eliminarMensaje(
+                    idChat,
+                    idMensaje,
+                    usuario.getIdUser()
+            );
+
+            return ResponseEntity.noContent().build();
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("mensaje", e.getMessage()));
         }
     }

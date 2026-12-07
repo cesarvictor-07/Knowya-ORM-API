@@ -1,4 +1,3 @@
-
 package com.knowya.knowya.service;
 
 import com.knowya.knowya.entity.ConsultaSoporte;
@@ -37,24 +36,10 @@ public class ConsultaSoporteService {
             String descripcion) {
 
         if (idUsuario == null) {
-            throw new IllegalArgumentException(
-                    "El usuario es obligatorio");
+            throw new IllegalArgumentException("El usuario es obligatorio");
         }
 
-        if (asunto == null || asunto.isBlank()) {
-            throw new IllegalArgumentException(
-                    "El asunto de la consulta es obligatorio");
-        }
-
-        if (asunto.length() > 100) {
-            throw new IllegalArgumentException(
-                    "El asunto no puede superar los 100 caracteres");
-        }
-
-        if (descripcion == null || descripcion.isBlank()) {
-            throw new IllegalArgumentException(
-                    "La descripción de la consulta es obligatoria");
-        }
+        validarAsuntoYDescripcion(asunto, descripcion);
 
         Usuario usuario = usuarioRepository.findById(idUsuario)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -65,7 +50,6 @@ public class ConsultaSoporteService {
                         "No hay ningún contacto de soporte configurado"));
 
         ConsultaSoporte consulta = new ConsultaSoporte();
-
         consulta.setUsuario(usuario);
         consulta.setSoporte(soporte);
         consulta.setAsunto(asunto.trim());
@@ -78,7 +62,6 @@ public class ConsultaSoporteService {
 
     @Transactional(readOnly = true)
     public List<ConsultaSoporte> obtenerConsultasPorUsuario(Integer idUsuario) {
-
         if (idUsuario == null) {
             throw new IllegalArgumentException(
                     "El identificador del usuario es obligatorio");
@@ -108,5 +91,49 @@ public class ConsultaSoporteService {
         }
 
         return consulta;
+    }
+
+    @Transactional
+    public ConsultaSoporte actualizarConsulta(
+            Integer idConsulta,
+            Integer idUsuario,
+            String asunto,
+            String descripcion,
+            String estado) {
+
+        ConsultaSoporte consulta = obtenerConsultaPorId(idConsulta, idUsuario);
+        validarAsuntoYDescripcion(asunto, descripcion);
+
+        consulta.setAsunto(asunto.trim());
+        consulta.setDescripcion(descripcion.trim());
+
+        if (estado != null && !estado.isBlank()) {
+            consulta.setEstado(estado.trim().toUpperCase());
+        }
+
+        return consultaSoporteRepository.save(consulta);
+    }
+
+    @Transactional
+    public void eliminarConsulta(Integer idConsulta, Integer idUsuario) {
+        ConsultaSoporte consulta = obtenerConsultaPorId(idConsulta, idUsuario);
+        consultaSoporteRepository.delete(consulta);
+    }
+
+    private void validarAsuntoYDescripcion(String asunto, String descripcion) {
+        if (asunto == null || asunto.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El asunto de la consulta es obligatorio");
+        }
+
+        if (asunto.trim().length() > 100) {
+            throw new IllegalArgumentException(
+                    "El asunto no puede superar los 100 caracteres");
+        }
+
+        if (descripcion == null || descripcion.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La descripción de la consulta es obligatoria");
+        }
     }
 }

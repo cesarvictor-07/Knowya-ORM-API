@@ -10,7 +10,6 @@ import com.knowya.knowya.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +21,11 @@ public class MensajeService {
     private final ChatRepository chatRepository;
     private final UsuarioRepository usuarioRepository;
 
-    public MensajeService(MensajeRepository mensajeRepository, ChatRepository chatRepository, UsuarioRepository usuarioRepository) {
+    public MensajeService(
+            MensajeRepository mensajeRepository,
+            ChatRepository chatRepository,
+            UsuarioRepository usuarioRepository
+    ) {
         this.mensajeRepository = mensajeRepository;
         this.chatRepository = chatRepository;
         this.usuarioRepository = usuarioRepository;
@@ -37,7 +40,6 @@ public class MensajeService {
     }
 
     private MensajeResponseDTO convertirDTO(Mensaje mensaje) {
-
         return new MensajeResponseDTO(
                 mensaje.getIdMensaje(),
                 mensaje.getChat().getIdChat(),
@@ -49,7 +51,6 @@ public class MensajeService {
     }
 
     private void comprobarParticipacion(Chat chat, Integer idUsuario) {
-
         boolean esUsuario1 = chat.getUsuario1()
                 .getIdUser().equals(idUsuario);
 
@@ -70,12 +71,14 @@ public class MensajeService {
     ) {
         if (idChat == null || idUsuario == null) {
             throw new IllegalArgumentException(
-                    "Los identificadores de chat y de usuario son obligatorios"
+                    "Los identificadores de chat y de usuario son obligatorios."
             );
         }
-        Chat chat = chatRepository.findById(idChat).orElseThrow(() -> new IllegalArgumentException(
-                "El chat solicitado no existe"
-        ));
+
+        Chat chat = chatRepository.findById(idChat)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El chat solicitado no existe."
+                ));
 
         comprobarParticipacion(chat, idUsuario);
 
@@ -84,6 +87,33 @@ public class MensajeService {
                 .stream()
                 .map(this::convertirDTO)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public MensajeResponseDTO obtenerMensajeDTO(
+            Integer idChat,
+            Integer idMensaje,
+            Integer idUsuario
+    ) {
+        Chat chat = chatRepository.findById(idChat)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El chat solicitado no existe."
+                ));
+
+        comprobarParticipacion(chat, idUsuario);
+
+        Mensaje mensaje = mensajeRepository.findById(idMensaje)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El mensaje solicitado no existe."
+                ));
+
+        if (!mensaje.getChat().getIdChat().equals(idChat)) {
+            throw new IllegalArgumentException(
+                    "El mensaje no pertenece al chat indicado."
+            );
+        }
+
+        return convertirDTO(mensaje);
     }
 
     @Transactional
@@ -97,6 +127,7 @@ public class MensajeService {
                     "Los identificadores del chat y del usuario son obligatorios."
             );
         }
+
         if (contenido == null || contenido.trim().isEmpty()) {
             throw new IllegalArgumentException(
                     "El contenido del mensaje no puede estar vacío."
@@ -112,7 +143,7 @@ public class MensajeService {
 
         if (!Boolean.TRUE.equals(chat.getActivo())) {
             throw new IllegalStateException(
-                    "No se pueden enviar mensajes a un chat inactivo"
+                    "No se pueden enviar mensajes a un chat inactivo."
             );
         }
 
@@ -124,11 +155,93 @@ public class MensajeService {
         Mensaje mensaje = new Mensaje();
         mensaje.setChat(chat);
         mensaje.setUsuario(usuario);
-        mensaje.setContenido(contenido);
+        mensaje.setContenido(contenido.trim());
         mensaje.setFechaEnvio(LocalDateTime.now());
 
         Mensaje mensajeGuardado = mensajeRepository.save(mensaje);
 
         return convertirDTO(mensajeGuardado);
+    }
+
+    @Transactional
+    public MensajeResponseDTO actualizarMensaje(
+            Integer idChat,
+            Integer idMensaje,
+            Integer idUsuario,
+            String nuevoContenido
+    ) {
+        if (nuevoContenido == null || nuevoContenido.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "El contenido del mensaje no puede estar vacío."
+            );
+        }
+
+        Chat chat = chatRepository.findById(idChat)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El chat no existe."
+                ));
+
+        comprobarParticipacion(chat, idUsuario);
+
+        if (!Boolean.TRUE.equals(chat.getActivo())) {
+            throw new IllegalStateException(
+                    "No se pueden editar mensajes en un chat inactivo."
+            );
+        }
+
+        Mensaje mensaje = mensajeRepository.findById(idMensaje)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El mensaje solicitado no existe."
+                ));
+
+        if (!mensaje.getChat().getIdChat().equals(idChat)) {
+            throw new IllegalArgumentException(
+                    "El mensaje no pertenece al chat indicado."
+            );
+        }
+
+        if (!mensaje.getUsuario().getIdUser().equals(idUsuario)) {
+            throw new IllegalStateException(
+                    "Solo el autor puede editar este mensaje."
+            );
+        }
+
+        mensaje.setContenido(nuevoContenido.trim());
+        Mensaje mensajeActualizado = mensajeRepository.save(mensaje);
+
+        return convertirDTO(mensajeActualizado);
+    }
+
+    @Transactional
+    public void eliminarMensaje(
+            Integer idChat,
+            Integer idMensaje,
+            Integer idUsuario
+    ) {
+        Chat chat = chatRepository.findById(idChat)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El chat no existe."
+                ));
+
+        comprobarParticipacion(chat, idUsuario);
+
+        Mensaje mensaje = mensajeRepository.findById(idMensaje)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El mensaje solicitado no existe."
+                ));
+
+        if (!mensaje.getChat().getIdChat().equals(idChat)) {
+            throw new IllegalArgumentException(
+                    "El mensaje no pertenece al chat indicado."
+            );
+        }
+
+        if (!mensaje.getUsuario().getIdUser().equals(idUsuario)) {
+            throw new IllegalStateException(
+                    "Solo el autor puede eliminar este mensaje."
+            );
+        }
+
+        mensajeRepository.delete(mensaje);
     }
 }

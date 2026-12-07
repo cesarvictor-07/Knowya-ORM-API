@@ -1,6 +1,6 @@
-
 package com.knowya.knowya.controller;
 
+import com.knowya.knowya.dto.InteraccionRequestDTO;
 import com.knowya.knowya.dto.InteraccionResponseDTO;
 import com.knowya.knowya.entity.Interaccion;
 import com.knowya.knowya.entity.Usuario;
@@ -48,13 +48,57 @@ public class InteraccionController {
                 ));
     }
 
-    @PostMapping("/{idDestino}")
+    @GetMapping
+    public ResponseEntity<List<InteraccionResponseDTO>> obtenerTodas() {
+        return ResponseEntity.ok(interaccionService.obtenerTodasDTO());
+    }
+
+    @GetMapping("/{idInteraccion:\\d+}")
+    public ResponseEntity<?> obtenerPorId(
+            @PathVariable Integer idInteraccion,
+            Authentication authentication) {
+
+        try {
+            Usuario usuarioAutenticado =
+                    obtenerUsuarioAutenticado(authentication);
+
+            InteraccionResponseDTO dto =
+                    interaccionService.obtenerPorIdDTO(
+                            idInteraccion,
+                            usuarioAutenticado.getIdUser()
+                    );
+
+            return ResponseEntity.ok(dto);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @PostMapping
+    public ResponseEntity<?> crearInteraccion(
+            @RequestBody InteraccionRequestDTO solicitud,
+            Authentication authentication) {
+
+        if (solicitud == null || solicitud.getIdUsuarioDestino() == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("mensaje", "El campo 'idUsuarioDestino' es obligatorio."));
+        }
+
+        return mostrarInteres(solicitud.getIdUsuarioDestino(), authentication);
+    }
+
+    @PostMapping("/{idDestino:\\d+}")
     public ResponseEntity<?> mostrarInteres(
             @PathVariable Integer idDestino,
             Authentication authentication) {
 
         try {
-
             Usuario usuarioAutenticado =
                     obtenerUsuarioAutenticado(authentication);
 
@@ -81,26 +125,57 @@ public class InteraccionController {
                     .body(respuesta);
 
         } catch (IllegalArgumentException e) {
-
             return ResponseEntity
                     .status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("mensaje", e.getMessage()));
 
         } catch (IllegalStateException e) {
-
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
                     .body(Map.of("mensaje", e.getMessage()));
         }
     }
 
-    @DeleteMapping("/{idDestino}")
+    @PutMapping("/{idInteraccion:\\d+}")
+    public ResponseEntity<?> actualizarInteraccion(
+            @PathVariable Integer idInteraccion,
+            @RequestBody InteraccionRequestDTO solicitud,
+            Authentication authentication) {
+
+        if (solicitud == null || solicitud.getEstado() == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("mensaje", "El campo 'estado' es obligatorio (ACTIVA o RETIRADA)."));
+        }
+
+        try {
+            Usuario usuarioAutenticado =
+                    obtenerUsuarioAutenticado(authentication);
+
+            InteraccionResponseDTO actualizada =
+                    interaccionService.actualizarEstado(
+                            idInteraccion,
+                            usuarioAutenticado.getIdUser(),
+                            solicitud.getEstado()
+                    );
+
+            return ResponseEntity.ok(actualizada);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{idDestino:\\d+}")
     public ResponseEntity<?> retirarInteres(
             @PathVariable Integer idDestino,
             Authentication authentication) {
 
         try {
-
             Usuario usuarioAutenticado =
                     obtenerUsuarioAutenticado(authentication);
 
@@ -112,15 +187,39 @@ public class InteraccionController {
             return ResponseEntity.noContent().build();
 
         } catch (IllegalArgumentException e) {
-
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(Map.of("mensaje", e.getMessage()));
 
         } catch (IllegalStateException e) {
-
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
+                    .body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/id/{idInteraccion:\\d+}")
+    public ResponseEntity<?> eliminarInteraccionPorId(
+            @PathVariable Integer idInteraccion,
+            Authentication authentication) {
+
+        try {
+            Usuario usuarioAutenticado =
+                    obtenerUsuarioAutenticado(authentication);
+
+            interaccionService.eliminarPorId(
+                    idInteraccion,
+                    usuarioAutenticado.getIdUser()
+            );
+
+            return ResponseEntity.noContent().build();
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("mensaje", e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("mensaje", e.getMessage()));
         }
     }

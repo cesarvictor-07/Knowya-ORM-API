@@ -23,7 +23,7 @@ public class Soporte {
     @Column(name = "telefono", length = 20)
     private String telefono;
 
-    @OneToMany(mappedBy = "soporte")
+    @OneToMany(mappedBy = "soporte", cascade = CascadeType.REMOVE)
     private List<ConsultaSoporte> consultas = new ArrayList<>();
 
     public Soporte() {
