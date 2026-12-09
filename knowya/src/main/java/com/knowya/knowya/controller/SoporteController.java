@@ -76,8 +76,6 @@ public class SoporteController {
                 ));
     }
 
-    // --- CRUD Entidad Soporte ---
-
     @GetMapping
     public ResponseEntity<List<SoporteResponseDTO>> obtenerTodosSoportes() {
         List<SoporteResponseDTO> lista = soporteService.obtenerTodos()
@@ -148,8 +146,6 @@ public class SoporteController {
         }
         return ResponseEntity.noContent().build();
     }
-
-    // --- CRUD Entidad ConsultaSoporte ---
 
     @PostMapping("/consultas")
     public ResponseEntity<?> crearConsulta(
